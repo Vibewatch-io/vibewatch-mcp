@@ -94,7 +94,7 @@ The bridge never puts the key on a process argument list — it hands `mcp-remot
 |---|---|
 | `get_sentiment_overview` | Current vibe score and how it moved |
 | `get_sentiment_timeseries` | Daily sentiment trend over a date range |
-| `search_messages` | Community messages matching a query, each with its `message_id` and, where they apply, why it might need a reply, who it answers with the start of their post, and the post it quotes |
+| `search_messages` | Community messages matching a query, each with its `message_id` and, where they apply, why it might need a reply, the person it answers (with the start of their post), and the post it quotes |
 | `get_thread` | The conversation around one message, as far as Vibewatch collected it, oldest first |
 | `get_reply_queue` | The people worth replying to across your connected platforms, in the order your team sees them in the app, with the post, why it needs a reply, and a link when there is one |
 | `get_daily_insights` | Daily highlights and themes |

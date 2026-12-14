@@ -8,8 +8,8 @@ description: >-
   mentions Vibewatch, asks "what's the vibe" in their community, asks how
   community sentiment is trending or why it changed, wants to search what
   their community said or read a thread, asks who needs an answer today, asks
-  to mark a post replied or dismiss it, or asks for their community report.
-  Also use it to check whether Vibewatch data collection is healthy for their
+  to mark a post replied or answered elsewhere or to dismiss it, or asks for
+  their community report. Also use it to check whether Vibewatch data collection is healthy for their
   organization.
 ---
 
