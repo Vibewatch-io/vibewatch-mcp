@@ -91,9 +91,10 @@ not have collected every message, so don't call a question unanswered just becau
 appears.
 
 **Who needs a reply.** `get_reply_queue` returns the people still waiting, in the order the team
-sees them in the app. That order isn't always by urgency, so when the user wants the most urgent,
-pass `band: 1` (Needs a reply) and work down. `reply_reason` and `source` narrow the list too. Say
-who is asking, what they need and where, and give the `post_url` so the user can answer there.
+sees them in the app. That order isn't always by urgency: pass `band: 1` for everyone marked Needs
+a reply, and look for `in_open_incident`, which flags a post that is part of an open incident.
+`reply_reason` and `source` narrow the list too. Say who is asking, what they need and where, and
+give the `post_url` so the user can answer there.
 `pending_by_band` counts entries in the queue, whatever filter you passed. It isn't a count of
 people or posts.
 
@@ -107,7 +108,7 @@ That field says why a message might deserve a response, whether or not anyone ha
 **Settle a post in the queue.** Only when the user asks you to update the queue, and only for the
 post they mean. If they just mention that they replied, offer to mark it. If you can't tell which
 post they mean, ask. None of these tools has an undo. An entry with `more_posts` holds several
-posts from one person, and settling it settles all of them, so if the user means only one of
+posts from one person, and settling it settles all of them, so if the user means only some of
 those, tell them and ask first.
 
 - The user replied on the platform: `mark_replied`, once the reply is posted. If they answered one
@@ -121,8 +122,8 @@ those, tell them and ask first.
 - The team isn't going to reply: `dismiss_reply_item`. Vibewatch reads the `reason`
   (`not_relevant`, `no_reply_needed`, `declined`, `spam` or `other`) as feedback on what it put in
   the queue, so ask for it unless the user already gave one. If a teammate added the post to
-  Engage by hand, every reason except `declined` also clears the reply score and reason that came
-  with it.
+  Engage by hand, every reason except `declined` can also clear the reply score and reason they
+  gave it.
 
 Send the `version` that came with the post. If the error tells you to read the queue again, a
 teammate or a sync got there first: do that and tell the user what it says now instead of
