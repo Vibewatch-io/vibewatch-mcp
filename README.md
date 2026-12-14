@@ -96,14 +96,14 @@ The bridge never puts the key on a process argument list — it hands `mcp-remot
 | `get_sentiment_timeseries` | Daily sentiment trend over a date range |
 | `search_messages` | Community messages matching a query, each with its `message_id` and, where they apply, why it might need a reply, who it answers with the start of their post, and the post it quotes |
 | `get_thread` | The conversation around one message, as far as Vibewatch collected it, oldest first |
-| `get_reply_queue` | The people worth replying to across your connected platforms, in the order your team set (most urgent first by default), with the post, why it needs a reply, and a link when there is one |
+| `get_reply_queue` | The people worth replying to across your connected platforms, in the order your team sees them in the app, with the post, why it needs a reply, and a link when there is one |
 | `get_daily_insights` | Daily highlights and themes |
 | `get_reports` | Weekly reports, monthly, quarterly and yearly recaps, and custom reports |
 | `get_market_context` | Market backdrop for sentiment reads |
 | `get_organization` | Org details, your role, and each connected source's sync status |
 | `get_vibewatch_product_info` | What Vibewatch is, its plans and prices, and how to connect — public, no account needed |
 
-Three tools take someone's post out of the reply queue. They do it for your whole team, none has an undo, and only an owner or admin can use them:
+Three tools take someone's post out of the reply queue, along with any more posts from them shown with it. They do it for your whole team, none has an undo, and only an owner or admin can use them:
 
 | Tool | When to use it |
 |---|---|
