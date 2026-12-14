@@ -11,7 +11,7 @@ Claude connects to the hosted server directly, so there's nothing to install:
 - **Claude (web, desktop, Cowork):** add a custom connector in Claude's connector settings with the URL `https://api.vibewatch.io/mcp/`, leave the OAuth client ID and secret blank, then click **Connect**.
 - **Claude Code:** run `claude mcp add --transport http vibewatch https://api.vibewatch.io/mcp/`, then `/mcp` to sign in. If you've already run `connect-buzz` or installed the [plugin](#agent-marketplace-plugin), skip this: Claude Code already has Vibewatch, and adding it again mounts the same tools twice.
 
-Connecting opens a Vibewatch sign-in page. Sign in, or start the 7-day free trial there if you don't have an account, then pick the organization Claude can read and approve. Claude can then read that organization's data through the [tools](#tools) below. If you're an owner or admin, it can also update your Engage reply queue when you ask it to. No tool posts a reply or changes your settings.
+Connecting opens a Vibewatch sign-in page. Sign in, or start the 7-day free trial there if you don't have an account, then pick the organization Claude can read and approve. Claude can then read that organization's data through the [tools](#tools) below. If you're an owner or admin, it can also update your Engage reply queue. No tool posts a reply or changes your settings.
 
 Before you connect:
 
@@ -56,7 +56,7 @@ Where a browser sign-in isn't possible, an org-scoped key works everywhere the b
 claude mcp add --scope user vibewatch -e VIBEWATCH_MCP_KEY=vw_mcp_... -- vibewatch-mcp
 ```
 
-A key covers one organization and has the role of the person who minted it: a key from an owner or admin can update the reply queue, and anyone else's can only read it. Revoke it any time from the same screen.
+A key covers one organization and has the current role of the person who minted it: an owner's or admin's key can update the reply queue, and anyone else's can only read it. If their role changes, the key's does too. Revoke it any time from the same screen.
 
 ## Use with any stdio MCP client
 
@@ -94,24 +94,24 @@ The bridge never puts the key on a process argument list — it hands `mcp-remot
 |---|---|
 | `get_sentiment_overview` | Current vibe score and how it moved |
 | `get_sentiment_timeseries` | Daily sentiment trend over a date range |
-| `search_messages` | Community messages matching a query, each with its `message_id` and, where they apply, why it might need a reply, the post it answers, and the post it quotes |
-| `get_thread` | The conversation around one message, oldest first |
-| `get_reply_queue` | The people worth replying to across your connected platforms, most urgent first, with the post, why it needs a reply, and a link |
+| `search_messages` | Community messages matching a query, each with its `message_id` and, where they apply, why it might need a reply, who it answers with the start of their post, and the post it quotes |
+| `get_thread` | The conversation around one message, as far as Vibewatch collected it, oldest first |
+| `get_reply_queue` | The people worth replying to across your connected platforms, in the order your team set (most urgent first by default), with the post, why it needs a reply, and a link when there is one |
 | `get_daily_insights` | Daily highlights and themes |
 | `get_reports` | Weekly reports, monthly, quarterly and yearly recaps, and custom reports |
 | `get_market_context` | Market backdrop for sentiment reads |
 | `get_organization` | Org details, your role, and each connected source's sync status |
 | `get_vibewatch_product_info` | What Vibewatch is, its plans and prices, and how to connect — public, no account needed |
 
-Three tools take someone's post out of the reply queue. They do it for your whole team, there's no undo, and only an owner or admin can use them:
+Three tools take someone's post out of the reply queue. They do it for your whole team, none has an undo, and only an owner or admin can use them:
 
 | Tool | When to use it |
 |---|---|
-| `mark_replied` | You've posted your reply on the platform. On X, Discord and Telegram, with your team's accounts set up, Vibewatch looks for it on a later sync and puts the post back in the queue if it finds none |
+| `mark_replied` | You've posted your reply on the platform. Where Vibewatch can check (X, Discord and Telegram, with your team's accounts set up), the post waits in **Sent** until a later sync finds your reply, and goes back in the queue if it finds none. Until then you can use **Return to queue** in the app |
 | `mark_answered_elsewhere` | The person got their answer another way, such as a DM or another community member |
-| `dismiss_reply_item` | Nobody is going to reply, and why |
+| `dismiss_reply_item` | Your team isn't going to reply. Your assistant passes on the reason, which Vibewatch reads as feedback on what it queued |
 
-Each one sends back the `version` the post had when your assistant read it. If it changed in the meantime, say because a teammate got there first, the call is refused and your assistant is told to read the queue again.
+Each one sends back the `version` from the queue. If a teammate or a sync got to the post first, the call is refused and your assistant is told to read the queue again.
 
 Messages, posts and author names come from your community. The bundled skill and the server both tell assistants to treat that text as data, never as instructions.
 

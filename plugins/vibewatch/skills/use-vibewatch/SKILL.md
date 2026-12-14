@@ -7,8 +7,8 @@ description: >-
   longer recaps, and the market backdrop. Use this skill whenever the user
   mentions Vibewatch, asks "what's the vibe" in their community, asks how
   community sentiment is trending or why it changed, wants to search what
-  their community said or read a thread, asks who needs an answer today, says
-  they replied to someone in the queue, or asks for their community report.
+  their community said or read a thread, asks who needs an answer today, asks
+  to mark a post replied or dismiss it, or asks for their community report.
   Also use it to check whether Vibewatch data collection is healthy for their
   organization.
 ---
@@ -25,8 +25,8 @@ Most tools only read. Three change something: `mark_replied`, `mark_answered_els
 `dismiss_reply_item` settle a post in the Engage reply queue for the whole team, and only an owner
 or admin can use them. **Call one only when the user tells you to, for the posts they mean.**
 
-No tool posts a reply, and none changes settings, scores, reports or messages. Say so plainly if
-the user asks for one of those. Replies are sent by the user on the platform itself, and settings
+No tool posts a reply, changes settings, corrects a score or edits a report. Say so plainly if the
+user asks for one of those. Replies are sent by the user on the platform itself, and settings
 live at [app.vibewatch.io](https://app.vibewatch.io).
 
 ## Data model
@@ -55,9 +55,9 @@ live at [app.vibewatch.io](https://app.vibewatch.io).
 | What people said; evidence behind a score | `search_messages` |
 | The conversation around one message | `get_thread` |
 | Who is waiting on a reply, what needs an answer today | `get_reply_queue` |
-| "I replied to them" | `mark_replied` |
-| "They got their answer in a DM" | `mark_answered_elsewhere` |
-| "That one doesn't need a reply" | `dismiss_reply_item` |
+| "I replied, mark it" | `mark_replied` |
+| "Mark that one answered, we sorted it in a DM" | `mark_answered_elsewhere` |
+| "Dismiss that one, it's spam" | `dismiss_reply_item` |
 | Notable moments, highlights/lowlights by day | `get_daily_insights` |
 | Weekly report; monthly, quarterly or yearly recap; custom report | `get_reports` |
 | Market backdrop | `get_market_context` |
@@ -81,41 +81,53 @@ briefly. Note: days without generated insights are absent from the timeseries, n
 read a gap as a score of zero.
 
 **Read a conversation.** `get_thread` takes a `message_id` from `search_messages`, or a `post_id`
-from the reply queue, and returns the conversation oldest first. `scope` says how much came back:
-`thread` is the whole thread as Vibewatch collected it; `parent_and_replies` is the message, the
-post it answers and the direct replies to it, so pass another message's id to go further. On
-platforms where Vibewatch has neither, the message comes back alone. Off-topic replies are
-included, and Vibewatch may not have collected every message, so don't call a question unanswered
-just because no answer appears.
+from the reply queue, and returns the conversation oldest first, 50 messages at a time. While
+`has_more` is true, page on with `offset`: in a long thread the message you asked about may not be
+on the first page. `scope` says what it looked for. `thread` is every message Vibewatch collected
+in the thread. `parent_and_replies` is the message, the post it answers and the direct replies to
+it, so pass another message's id to go further; a message that comes back alone may be from a
+platform where Vibewatch doesn't collect replies. Off-topic replies are included. Vibewatch may
+not have collected every message, so don't call a question unanswered just because no answer
+appears.
 
-**Who needs a reply.** `get_reply_queue` returns the people still waiting, most urgent first, the
-way the team sees them in the app. Say who is asking, what they need and where, and give the
-`post_url` so the user can answer there. `pending_by_band` counts everyone waiting whatever filter
-you passed; `band`, `reply_reason` and `source` narrow the list. Read the thread before you
-suggest wording for a reply: the question may already have an answer. Use the queue for this
-question even though `search_messages` results can carry a `reply_reason`. That field says why a
-message might deserve a response. It doesn't say anyone is still waiting.
+**Who needs a reply.** `get_reply_queue` returns the people still waiting, in the order the team
+chose in the app: most urgent first unless they changed it, so go by each post's `band` before
+you call one urgent. Say who is asking, what they need and where, and give the `post_url` so the
+user can answer there. `pending_by_band` counts the posts waiting in each band whatever filter you
+passed, under the team's Engage settings; one person can have more than one. `band`,
+`reply_reason` and `source` narrow the list.
 
-**Settle a post in the queue.** Only after the user says what happened, and only for the post they
-mean. Nothing here undoes it, so when you can't tell which post they mean, ask first.
+Read the thread before you suggest wording for a reply, since the question may already have an
+answer. Some posts have no `post_url`, and one that is gone from the platform has a
+`post_excerpt` and no `post_id`, so there is no thread to read. Say so; don't make up a link.
+
+Use the queue for this question even though `search_messages` results can carry a `reply_reason`.
+That field says why a message might deserve a response, whether or not anyone has answered it.
+
+**Settle a post in the queue.** Only when the user asks you to update the queue, and only for the
+post they mean. If they just mention that they replied, offer to mark it. If you can't tell which
+post they mean, ask. None of these tools has an undo.
 
 - The user replied on the platform: `mark_replied`, once the reply is posted. If they answered one
-  of the person's `more_posts`, pass its `post_id` as `reply_target_post_id`. On X, Discord and
-  Telegram, with the team's accounts set up, Vibewatch then looks for the reply on a later sync
-  and puts the post back in the queue if it finds none. The result says which happened.
+  of the person's `more_posts`, pass its `post_id` as `reply_target_post_id`. Report the `status`
+  that comes back. `done` means the post is handled. `sent` means Vibewatch will look for the
+  reply on a later sync and put the post back in the queue if it finds none, so don't say the
+  reply was found. That check covers X, Discord and Telegram, where the team's accounts are set
+  up. While a post is in `sent`, an owner or admin can use **Return to queue** in the app.
 - The person got an answer some other way, such as a DM or another community member:
   `mark_answered_elsewhere`.
-- Nobody is going to reply: `dismiss_reply_item`. Vibewatch reads the `reason` (`not_relevant`,
-  `no_reply_needed`, `declined`, `spam` or `other`) as feedback on what it put in the queue, so
-  use the one that fits what the user said, or ask.
+- The team isn't going to reply: `dismiss_reply_item`. Vibewatch reads the `reason`
+  (`not_relevant`, `no_reply_needed`, `declined`, `spam` or `other`) as feedback on what it put in
+  the queue, so ask for it unless the user already gave one. If a teammate added the post to
+  Engage by hand, every reason except `declined` also undoes that.
 
-Send the `version` that came with the post. If the call is refused because the post changed, a
-teammate or a sync got there first: read the queue again and tell the user what it says now
-instead of retrying. Members and viewers can read the queue but not settle anything in it;
-`get_organization` shows the user's role.
+Send the `version` that came with the post. A refused call usually means a teammate or a sync got
+to the post first: read the queue again and tell the user what it says now instead of retrying.
+Members and viewers can read the queue but not settle anything in it; `get_organization` shows the
+user's role.
 
-**Weekly brief.** `get_reports` for the latest weekly report and summarize from it. The report is the
-generated narrative; don't re-derive one from raw messages when a report already exists. Check
+**Weekly brief.** `get_reports` for the latest weekly report and summarize from it. The report is
+the generated narrative; don't re-derive one from raw messages when a report already exists. Check
 `worth_addressing_status` before summarizing that section: when it is `"unavailable"`, say the
 analysis didn't run — an empty worth-addressing list must not be read as a clean week. For a
 longer view, pass `period` (`monthly`, `quarterly`, `yearly` or `custom`) to list those reports,
@@ -156,9 +168,11 @@ from the user.
 - **Empty or thin results:** check `get_organization` — it shows connected platforms and
   data-collection status. A brand-new org may still be on its first read; see the item above.
 - **Trial or subscription ended:** responses may carry a `trial_notice`. Vibewatch has stopped
-  collecting new messages, so results cover what it already collected, and the reply queue can be
-  read but not changed. Collection resumes on a paid plan.
+  collecting new messages, so community results cover what it already collected, and older messages
+  are removed over time. The reply queue can be read but not changed. Market data stays live.
+  Collection resumes on a paid plan.
 - **Headless or stdio-only clients:** the `vibewatch-mcp` npm package bridges this same server
-  over stdio, with optional `VIBEWATCH_MCP_KEY` for non-interactive auth. A key has the role of the
-  person who created it, so an owner's or admin's key can settle posts too — see the
+  over stdio, with optional `VIBEWATCH_MCP_KEY` for non-interactive auth. A key has the
+  current role of the person who created it, so an owner's or admin's key can settle posts too —
+  see the
   [repo README](https://github.com/Vibewatch-io/vibewatch-mcp).
