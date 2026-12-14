@@ -2,7 +2,7 @@
 
 Connect any MCP client to your [Vibewatch](https://vibewatch.io) community-sentiment data.
 
-Vibewatch's MCP server exposes eight read-only tools. Seven read your organization's data (sentiment overview, sentiment trend, message search, daily insights, weekly reports, market context, and org details). One is public and needs no account: what Vibewatch is and what it costs. This package is a thin stdio bridge to that server: it wraps [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) with the Vibewatch server URL and auth handling built in, plus a one-command setup for [Buzz](https://github.com/block/buzz) agents.
+Ask your assistant what the vibe is, why it changed, and who in your community is still waiting on a reply. Vibewatch's MCP server gives it your sentiment score and trend, message search and the conversations around a message, the Engage reply queue, daily insights, reports, and market context. Owners and admins can also have it mark who's been answered. The full list is under [Tools](#tools). This package is a thin stdio bridge to that server: it wraps [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) with the Vibewatch server URL and auth handling built in, plus a one-command setup for [Buzz](https://github.com/block/buzz) agents.
 
 ## Use with Claude
 
@@ -11,7 +11,7 @@ Claude connects to the hosted server directly, so there's nothing to install:
 - **Claude (web, desktop, Cowork):** add a custom connector in Claude's connector settings with the URL `https://api.vibewatch.io/mcp/`, leave the OAuth client ID and secret blank, then click **Connect**.
 - **Claude Code:** run `claude mcp add --transport http vibewatch https://api.vibewatch.io/mcp/`, then `/mcp` to sign in. If you've already run `connect-buzz` or installed the [plugin](#agent-marketplace-plugin), skip this: Claude Code already has Vibewatch, and adding it again mounts the same tools twice.
 
-Connecting opens a Vibewatch sign-in page. Sign in, or start the 7-day free trial there if you don't have an account, then pick the organization Claude can read and approve. Claude can then read that organization's data through the [tools](#tools) below, none of which change anything.
+Connecting opens a Vibewatch sign-in page. Sign in, or start the 7-day free trial there if you don't have an account, then pick the organization Claude can read and approve. Claude can then read that organization's data through the [tools](#tools) below. If you're an owner or admin, it can also update your Engage reply queue. No tool posts a reply or changes your settings.
 
 Before you connect:
 
@@ -19,7 +19,7 @@ Before you connect:
 - It's available on every plan, including the free trial.
 - Revoke Claude's access any time from **Settings → MCP Access**, or disconnect it in Claude.
 
-Try "What's the vibe in my community this week?", "Summarize our latest weekly Vibewatch report", or "Find negative Discord messages from the last 7 days."
+Try "What's the vibe in my community this week?", "Who's still waiting on a reply from us?", "Summarize our latest weekly Vibewatch report", or "Find negative Discord messages from the last 7 days."
 
 ChatGPT connects to the same server: install Vibewatch from the [ChatGPT plugin directory](https://chatgpt.com/plugins/plugin_asdk_app_6a98a5094158819184a2707539f04bd7).
 
@@ -38,7 +38,7 @@ Requires Node 18+. MCP access is opt-in per organization: an owner or admin turn
 
 Worth knowing:
 
-- The registration is **user scope**: every session of a configured harness on your machine can query Vibewatch, not just Buzz-spawned ones. The data is read-only community sentiment for your organization.
+- The registration is **user scope**: every session of a configured harness on your machine can query Vibewatch, not just Buzz-spawned ones. If you're an owner or admin, those sessions can also update your Engage reply queue.
 - To switch organizations, run `vibewatch-mcp connect-buzz --reset`.
 - After upgrading vibewatch-mcp, run `connect-buzz` once more — the cached sign-in is keyed to the bundled `mcp-remote` version.
 - To undo: `claude mcp remove --scope user vibewatch`, `codex mcp remove vibewatch`, or delete the `extensions.vibewatch` entry from `~/.config/goose/config.yaml` (Windows: `%APPDATA%\Block\goose\config\config.yaml`). Revoke the app's access any time from **Settings → MCP Access**.
@@ -56,7 +56,7 @@ Where a browser sign-in isn't possible, an org-scoped key works everywhere the b
 claude mcp add --scope user vibewatch -e VIBEWATCH_MCP_KEY=vw_mcp_... -- vibewatch-mcp
 ```
 
-Keys are org-scoped and read-only; revoke them any time from the same screen.
+A key covers one organization and has the current role of the person who minted it: an owner's or admin's key can update the reply queue, and anyone else's can only read it. If their role changes, the key's does too. Revoke it any time from the same screen.
 
 ## Use with any stdio MCP client
 
@@ -94,12 +94,26 @@ The bridge never puts the key on a process argument list — it hands `mcp-remot
 |---|---|
 | `get_sentiment_overview` | Current vibe score and how it moved |
 | `get_sentiment_timeseries` | Daily sentiment trend over a date range |
-| `search_messages` | Community messages matching a query |
+| `search_messages` | Community messages matching a query, each with its `message_id` and, where they apply, why it might need a reply, the person it answers (with the start of their post), and the post it quotes |
+| `get_thread` | The conversation around one message, as far as Vibewatch collected it, oldest first |
+| `get_reply_queue` | The people worth replying to across your connected platforms, in the order your team sees them in the app, with the post, why it needs a reply, and a link when there is one |
 | `get_daily_insights` | Daily highlights and themes |
-| `get_reports` | Weekly report content |
+| `get_reports` | Weekly reports, monthly, quarterly and yearly recaps, and custom reports |
 | `get_market_context` | Market backdrop for sentiment reads |
-| `get_organization` | Org and connected-source details |
+| `get_organization` | Org details, your role, and each connected source's sync status |
 | `get_vibewatch_product_info` | What Vibewatch is, its plans and prices, and how to connect — public, no account needed |
+
+Three tools take someone's post out of the reply queue, along with any more posts from them shown with it. They do it for your whole team, none has an undo, and only an owner or admin can use them:
+
+| Tool | When to use it |
+|---|---|
+| `mark_replied` | You've posted your reply on the platform. Where Vibewatch can check (X, Discord and Telegram, with your team's accounts set up), the post waits in **Sent** until a later sync finds your reply, and goes back in the queue if it finds none. Until then you can use **Return to queue** in the app |
+| `mark_answered_elsewhere` | The person got their answer another way, such as a DM or another community member |
+| `dismiss_reply_item` | Your team isn't going to reply. Your assistant passes on the reason, which Vibewatch reads as feedback on what it queued |
+
+Each one sends back the `version` from the queue. If a teammate or a sync got to the post first, the call is refused and your assistant is told to read the queue again.
+
+Messages, posts and author names come from your community. The bundled skill and the server both tell assistants to treat that text as data, never as instructions.
 
 ## Agent marketplace plugin
 
