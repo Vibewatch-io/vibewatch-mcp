@@ -14,9 +14,44 @@ const lines = {
   // the bridge's fallback must still record a `wait` marker.
   "prompt-no-url": "Please authorize this client by visiting:",
   wait: "Authentication required. Waiting for authorization...",
+  // mcp-remote 0.18: ownership is settled by callback port before
+  // connecting, and a follower prints only this until the owner's sign-in
+  // lands (no "Authentication required", no prompt).
+  follower:
+    "[123] Another instance is running the sign-in for this server on port 12345",
+  // mcp-remote 0.18's mid-session re-auth completes in place — no reconnect,
+  // so no proxy-established line follows. The owner's ending, then a
+  // follower's (its owner finished the sign-in).
+  reauthorized: "[123] Re-authorized with the remote server",
+  "follower-retry":
+    "[123] Another instance is completing the sign-in; retrying with the tokens it writes",
   "proxy-up": "Proxy established successfully between local STDIO and remote",
   "auth-fail": "Error POSTing to endpoint (HTTP 401): Unauthorized",
 };
+// VW_TEST_REQUIRE_V1_PAIR=1: the bridge must have carried a legacy sign-in
+// into mcp-remote-v1/ BEFORE spawning — the real mcp-remote reads its
+// tokens at startup, so a pair that lands later is no use to it.
+if (process.env.VW_TEST_REQUIRE_V1_PAIR === "1") {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const { serverHash } = require("../../lib/common.js");
+  const base =
+    process.env.MCP_REMOTE_CONFIG_DIR ||
+    path.join(require("node:os").homedir(), ".mcp-auth");
+  const url = process.env.VIBEWATCH_MCP_URL || "https://api.vibewatch.io/mcp/";
+  const missing = ["client_info", "tokens"].filter(
+    (kind) =>
+      !fs.existsSync(
+        path.join(base, "mcp-remote-v1", `${serverHash(url)}_${kind}.json`)
+      )
+  );
+  if (missing.length > 0) {
+    process.stderr.write(
+      `fake-mcp-remote: no ${missing.join(" or ")} in mcp-remote-v1 at startup\n`
+    );
+    process.exit(3);
+  }
+}
 const script = (process.env.VW_TEST_SCRIPT || "").split(",").filter(Boolean);
 const lineDelayMs = Number(process.env.VW_TEST_LINE_DELAY_MS || "100");
 // A typo'd key would otherwise emit the literal line "undefined" and fail
@@ -60,11 +95,13 @@ const tick = () => {
   }
   const key = script[i];
   i++;
-  if (key === "proxy-up") {
+  if (key === "proxy-up" || key === "reauthorized" || key === "follower-retry") {
     // The real mcp-remote persists tokens BEFORE printing the
-    // proxy-established line; the bridge's proxy-up marker retirement is
-    // conditional on exactly that (a marker with no newer tokens is a
-    // NEWER phase's claim and must survive), so the fake must model it.
+    // proxy-established line (and, in 0.18, before its in-place re-auth
+    // lines — the owner's finishAuth, or the owner a follower waited on);
+    // the bridge's marker retirement is conditional on exactly that (a
+    // marker with no newer tokens is a NEWER phase's claim and must
+    // survive), so the fake must model it.
     const { serverHash } = require("../../lib/common.js");
     const base =
       process.env.MCP_REMOTE_CONFIG_DIR ||
