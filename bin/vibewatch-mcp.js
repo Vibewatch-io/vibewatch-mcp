@@ -31,6 +31,7 @@ const {
   AUTH_PROMPT_RE,
   AUTH_WAIT_RE,
   PROXY_UP_RE,
+  AUTH_RECOVERED_RE,
   // How long the bridge waits for a browser sign-in after mcp-remote prints
   // the authorization prompt. mcp-remote itself never times this wait out
   // (its --auth-timeout only bounds a secondary-instance long poll), so
@@ -352,9 +353,10 @@ async function runBridge() {
       sawAuthFailure = true;
     }
     // The prompt marks an auth phase — initial sign-in or a mid-session
-    // re-auth (revoked key, failed refresh). A successful re-auth re-prints
-    // the proxy-established line ("Recursively reconnecting" path), so the
-    // timer armed here is cleared when the session actually recovers.
+    // re-auth (revoked key, failed refresh). The timer armed here is cleared
+    // when the session recovers: by the proxy-established line after a
+    // startup sign-in, or by AUTH_RECOVERED_RE after a mid-session one
+    // (mcp-remote 0.18 re-authorizes in place, with no reconnect).
     // AUTH_WAIT_RE covers the follower path (another process owns the
     // sign-in), whose lines never include the authorize-URL prompt —
     // without it, a follower whose owner's tab is never approved would
@@ -412,7 +414,7 @@ async function runBridge() {
         handleAuthPromptUrl(url);
       }
     }
-    if (PROXY_UP_RE.test(line)) {
+    if (PROXY_UP_RE.test(line) || AUTH_RECOVERED_RE.test(line)) {
       if (authTimer) {
         clearTimeout(authTimer);
         authTimer = null;

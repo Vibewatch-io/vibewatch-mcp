@@ -19,6 +19,12 @@ const lines = {
   // lands (no "Authentication required", no prompt).
   follower:
     "[123] Another instance is running the sign-in for this server on port 12345",
+  // mcp-remote 0.18's mid-session re-auth completes in place — no reconnect,
+  // so no proxy-established line follows. The owner's ending, then a
+  // follower's (its owner finished the sign-in).
+  reauthorized: "[123] Re-authorized with the remote server",
+  "follower-retry":
+    "[123] Another instance is completing the sign-in; retrying with the tokens it writes",
   "proxy-up": "Proxy established successfully between local STDIO and remote",
   "auth-fail": "Error POSTing to endpoint (HTTP 401): Unauthorized",
 };
@@ -65,11 +71,13 @@ const tick = () => {
   }
   const key = script[i];
   i++;
-  if (key === "proxy-up") {
+  if (key === "proxy-up" || key === "reauthorized" || key === "follower-retry") {
     // The real mcp-remote persists tokens BEFORE printing the
-    // proxy-established line; the bridge's proxy-up marker retirement is
-    // conditional on exactly that (a marker with no newer tokens is a
-    // NEWER phase's claim and must survive), so the fake must model it.
+    // proxy-established line (and, in 0.18, before its in-place re-auth
+    // lines — the owner's finishAuth, or the owner a follower waited on);
+    // the bridge's marker retirement is conditional on exactly that (a
+    // marker with no newer tokens is a NEWER phase's claim and must
+    // survive), so the fake must model it.
     const { serverHash } = require("../../lib/common.js");
     const base =
       process.env.MCP_REMOTE_CONFIG_DIR ||

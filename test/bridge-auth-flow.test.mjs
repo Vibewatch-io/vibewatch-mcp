@@ -105,6 +105,36 @@ test("bridge carries a legacy sign-in into mcp-remote-v1 before spawning", () =>
   assert.doesNotMatch(again.stderr, /carried your existing/);
 });
 
+for (const [name, script] of [
+  ["the owner's", "proxy-up,prompt,reauthorized"],
+  ["a follower's", "proxy-up,follower,follower-retry"],
+]) {
+  test(`a mid-session re-auth that completes in place (${name}) keeps the session`, () => {
+    // mcp-remote 0.18 recovers a revoked/unrefreshable session without
+    // reconnecting. The recovery line must close the auth phase like
+    // proxy-up does, or the auth timer kills the recovered session.
+    const tmp = mkdtempSync(path.join(os.tmpdir(), "vw-mcp-bridge-"));
+    const result = runBridge(tmp, script, {
+      VW_TEST_AUTH_WAIT_MS: "500",
+      VW_TEST_HOLD_MS: "1500",
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stderr, /not signed in|sign-in expired/);
+    assert.equal(existsSync(markerFor(tmp)), false);
+  });
+}
+
+test("a mid-session re-auth that never completes still ends on the auth timer", () => {
+  // The control for the two above: same timing, no recovery line.
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "vw-mcp-bridge-"));
+  const result = runBridge(tmp, "proxy-up,prompt", {
+    VW_TEST_AUTH_WAIT_MS: "500",
+    VW_TEST_HOLD_MS: "1500",
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /not signed in|sign-in expired/);
+});
+
 test("bridge clears the marker once the proxy comes up", () => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), "vw-mcp-bridge-"));
   const result = runBridge(tmp, "prompt,proxy-up");

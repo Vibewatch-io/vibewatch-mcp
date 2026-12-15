@@ -37,6 +37,11 @@ if (process.env.VW_TEST_CLAIM === "1") {
     common.CLAIM_PREAUTH_ABORT_MS = Number(process.env.VW_TEST_PREAUTH_ABORT_MS);
   }
 }
+// VW_TEST_AUTH_WAIT_MS shortens the bridge's sign-in wait (the auth timer),
+// so tests can tell a session the timer would kill from one it must keep.
+if (process.env.VW_TEST_AUTH_WAIT_MS) {
+  common.BRIDGE_AUTH_WAIT_MS = Number(process.env.VW_TEST_AUTH_WAIT_MS);
+}
 // No subcommand, no passthrough args.
 process.argv = process.argv.slice(0, 2);
 require("../../bin/vibewatch-mcp.js");
