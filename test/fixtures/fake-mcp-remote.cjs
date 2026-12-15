@@ -14,6 +14,11 @@ const lines = {
   // the bridge's fallback must still record a `wait` marker.
   "prompt-no-url": "Please authorize this client by visiting:",
   wait: "Authentication required. Waiting for authorization...",
+  // mcp-remote 0.18: ownership is settled by callback port before
+  // connecting, and a follower prints only this until the owner's sign-in
+  // lands (no "Authentication required", no prompt).
+  follower:
+    "[123] Another instance is running the sign-in for this server on port 12345",
   "proxy-up": "Proxy established successfully between local STDIO and remote",
   "auth-fail": "Error POSTing to endpoint (HTTP 401): Unauthorized",
 };

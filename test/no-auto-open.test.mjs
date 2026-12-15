@@ -15,12 +15,18 @@ const { noAutoOpenShimPath } = require("../lib/common.js");
 // never open a browser itself.
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-function runShimmed(script, env = {}) {
+function runShimmed(script, env = {}, { esm = false } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "vw-mcp-shim-"));
   const logPath = path.join(tmp, "suppressed.log");
   const result = spawnSync(
     process.execPath,
-    ["--require", noAutoOpenShimPath(), "-e", script],
+    [
+      "--require",
+      noAutoOpenShimPath(),
+      ...(esm ? ["--input-type=module"] : []),
+      "-e",
+      script,
+    ],
     {
       encoding: "utf8",
       cwd: repoRoot, // so -e scripts can require the vendored `open` package
@@ -64,6 +70,39 @@ test("the bundled-absolute-path xdg-open variant is caught too", () => {
   `);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(suppressed.length, 1);
+});
+
+test("mcp-remote 0.18's Linux fallback openers are caught via an ESM named import", () => {
+  // src/lib/open-browser.ts: `import { spawn } from "child_process"`, then
+  // /usr/bin/xdg-open, gio, x-www-browser, sensible-browser in turn. The
+  // named import must bind to the shim's patched export (the preload runs
+  // before any ESM facade for the builtin exists).
+  const { result, suppressed } = runShimmed(
+    `
+    import { spawn } from "child_process";
+    const openers = [
+      ["/usr/bin/xdg-open", ["https://example.test/c"]],
+      ["gio", ["open", "https://example.test/c"]],
+      ["x-www-browser", ["https://example.test/c"]],
+      ["sensible-browser", ["https://example.test/c"]],
+    ];
+    for (const [command, args] of openers) {
+      const code = await new Promise((resolve) => {
+        const child = spawn(command, args, { stdio: "ignore" });
+        child.once("error", () => resolve("error"));
+        child.once("exit", resolve);
+      });
+      if (code !== 0) { console.error(command, "->", code); process.exit(4); }
+    }
+  `,
+    {},
+    { esm: true }
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(
+    suppressed.map((s) => s.command),
+    ["/usr/bin/xdg-open", "gio", "x-www-browser", "sensible-browser"]
+  );
 });
 
 test("non-opener spawns pass through untouched", () => {

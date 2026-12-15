@@ -2,13 +2,20 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { fileURLToPath } from "node:url";
 import os from "node:os";
 import path from "node:path";
 
 const require = createRequire(import.meta.url);
-const { DEFAULT_URL, authMarkerPath } = require("../lib/common.js");
+const { DEFAULT_URL, authMarkerPath, serverHash } = require("../lib/common.js");
 
 // The real bridge run against a fake mcp-remote that replays auth stderr
 // signatures (see test/fixtures/) — exercises the marker write/clear paths
@@ -63,6 +70,39 @@ test("bridge writes the marker on the shared-auth wait line too", () => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), "vw-mcp-bridge-"));
   runBridge(tmp, "wait");
   assert.ok(existsSync(markerFor(tmp)));
+});
+
+test("bridge writes the marker on mcp-remote 0.18's follower line", () => {
+  // A 0.18 follower never prints "Authentication required" — without this
+  // line counting as an auth phase, a respawned follower whose owner's tab
+  // went unanswered would leave no trace for the next spawn.
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "vw-mcp-bridge-"));
+  runBridge(tmp, "follower");
+  assert.ok(existsSync(markerFor(tmp)));
+});
+
+test("bridge carries a legacy sign-in into mcp-remote-v1 before spawning", () => {
+  // The bridge's former mcp-remote (0.1.38) cached in mcp-remote-0.1.37/;
+  // the bundled one reads only mcp-remote-v1/. An upgrade must not cost the
+  // user a fresh browser sign-in.
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "vw-mcp-bridge-"));
+  const hash = serverHash(DEFAULT_URL);
+  const legacy = path.join(tmp, "mcp-remote-0.1.37");
+  mkdirSync(legacy, { recursive: true });
+  writeFileSync(path.join(legacy, `${hash}_client_info.json`), '{"client_id":"c"}');
+  writeFileSync(path.join(legacy, `${hash}_tokens.json`), '{"access_token":"t"}');
+  const result = runBridge(tmp, "proxy-up");
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /carried your existing Vibewatch sign-in over/);
+  const v1 = path.join(tmp, "mcp-remote-v1");
+  assert.equal(
+    readFileSync(path.join(v1, `${hash}_tokens.json`), "utf8"),
+    '{"access_token":"t"}'
+  );
+  assert.ok(statSync(path.join(v1, `${hash}_client_info.json`)).isFile());
+  // Once carried, later spawns leave it alone.
+  const again = runBridge(tmp, "proxy-up");
+  assert.doesNotMatch(again.stderr, /carried your existing/);
 });
 
 test("bridge clears the marker once the proxy comes up", () => {
