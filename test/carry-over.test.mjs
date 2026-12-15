@@ -25,6 +25,24 @@ function withCacheBase(fn) {
   } finally {
     if (saved === undefined) delete process.env.MCP_REMOTE_CONFIG_DIR;
     else process.env.MCP_REMOTE_CONFIG_DIR = saved;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+// Simulates a filesystem without hard links (FAT, some network mounts).
+// lib/common.js calls fs.linkSync on the shared module object at call time.
+function withoutHardLinks(fn, beforeFail = () => {}) {
+  const realLink = fs.linkSync;
+  fs.linkSync = (existing, newPath) => {
+    beforeFail(newPath);
+    const err = new Error("operation not permitted, link");
+    err.code = "EPERM";
+    throw err;
+  };
+  try {
+    return fn();
+  } finally {
+    fs.linkSync = realLink;
   }
 }
 
@@ -79,6 +97,39 @@ test("copied files are owner-only", { skip: process.platform === "win32" }, () =
     carryOverLegacySignIn(URL);
     assert.equal(fs.statSync(v1(base, "tokens.json")).mode & 0o777, 0o600);
     assert.equal(fs.statSync(v1(base, "client_info.json")).mode & 0o777, 0o600);
+  });
+});
+
+test("without hard links it still carries the pair, owner-only, mtime kept", () => {
+  withCacheBase((base) => {
+    const old = Date.now() - 3 * 24 * 60 * 60 * 1000;
+    writePair(base, "mcp-remote-0.1.37", { mtimeMs: old });
+    withoutHardLinks(() => assert.equal(carryOverLegacySignIn(URL), true));
+    assert.equal(fs.readFileSync(v1(base, "tokens.json"), "utf8"), "tokens");
+    assert.equal(fs.readFileSync(v1(base, "client_info.json"), "utf8"), "client");
+    assert.ok(Math.abs(fs.statSync(v1(base, "tokens.json")).mtimeMs - old) < 2_000);
+    if (process.platform !== "win32") {
+      assert.equal(fs.statSync(v1(base, "tokens.json")).mode & 0o777, 0o600);
+    }
+    assert.deepEqual(
+      fs.readdirSync(path.join(base, "mcp-remote-v1")).sort(),
+      [`${HASH}_client_info.json`, `${HASH}_tokens.json`]
+    );
+  });
+});
+
+test("without hard links it never replaces a file written meanwhile", () => {
+  // Another process creates the destination after the v1 check and before
+  // the copy lands — the fallback must lose that race, not clobber it.
+  withCacheBase((base) => {
+    writePair(base, "mcp-remote-0.1.37");
+    const carried = withoutHardLinks(
+      () => carryOverLegacySignIn(URL),
+      (dest) => fs.writeFileSync(dest, "written meanwhile")
+    );
+    assert.equal(carried, false);
+    assert.equal(fs.readFileSync(v1(base, "client_info.json"), "utf8"), "written meanwhile");
+    assert.equal(fs.existsSync(v1(base, "tokens.json")), false);
   });
 });
 

@@ -91,7 +91,9 @@ test("bridge carries a legacy sign-in into mcp-remote-v1 before spawning", () =>
   mkdirSync(legacy, { recursive: true });
   writeFileSync(path.join(legacy, `${hash}_client_info.json`), '{"client_id":"c"}');
   writeFileSync(path.join(legacy, `${hash}_tokens.json`), '{"access_token":"t"}');
-  const result = runBridge(tmp, "proxy-up");
+  // The fake exits 3 unless the pair is already in mcp-remote-v1 when it
+  // starts — carrying after the spawn would be too late for mcp-remote.
+  const result = runBridge(tmp, "proxy-up", { VW_TEST_REQUIRE_V1_PAIR: "1" });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stderr, /carried your existing Vibewatch sign-in over/);
   const v1 = path.join(tmp, "mcp-remote-v1");

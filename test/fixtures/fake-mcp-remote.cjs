@@ -28,6 +28,30 @@ const lines = {
   "proxy-up": "Proxy established successfully between local STDIO and remote",
   "auth-fail": "Error POSTing to endpoint (HTTP 401): Unauthorized",
 };
+// VW_TEST_REQUIRE_V1_PAIR=1: the bridge must have carried a legacy sign-in
+// into mcp-remote-v1/ BEFORE spawning — the real mcp-remote reads its
+// tokens at startup, so a pair that lands later is no use to it.
+if (process.env.VW_TEST_REQUIRE_V1_PAIR === "1") {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const { serverHash } = require("../../lib/common.js");
+  const base =
+    process.env.MCP_REMOTE_CONFIG_DIR ||
+    path.join(require("node:os").homedir(), ".mcp-auth");
+  const url = process.env.VIBEWATCH_MCP_URL || "https://api.vibewatch.io/mcp/";
+  const missing = ["client_info", "tokens"].filter(
+    (kind) =>
+      !fs.existsSync(
+        path.join(base, "mcp-remote-v1", `${serverHash(url)}_${kind}.json`)
+      )
+  );
+  if (missing.length > 0) {
+    process.stderr.write(
+      `fake-mcp-remote: no ${missing.join(" or ")} in mcp-remote-v1 at startup\n`
+    );
+    process.exit(3);
+  }
+}
 const script = (process.env.VW_TEST_SCRIPT || "").split(",").filter(Boolean);
 const lineDelayMs = Number(process.env.VW_TEST_LINE_DELAY_MS || "100");
 // A typo'd key would otherwise emit the literal line "undefined" and fail

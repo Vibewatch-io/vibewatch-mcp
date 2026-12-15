@@ -40,7 +40,7 @@ Worth knowing:
 
 - The registration is **user scope**: every session of a configured harness on your machine can query Vibewatch, not just Buzz-spawned ones. If you're an owner or admin, those sessions can also update your Engage reply queue.
 - To switch organizations, run `vibewatch-mcp connect-buzz --reset`.
-- Upgrading vibewatch-mcp keeps your sign-in: the bundled `mcp-remote` caches it in a place that no longer changes with its version, and a sign-in cached by an older vibewatch-mcp carries over automatically the first time the new one runs.
+- Upgrading vibewatch-mcp keeps your sign-in: the bundled `mcp-remote` caches it in a place that no longer changes with its version, and a sign-in cached by an older vibewatch-mcp carries over automatically the first time the new one runs. The exception is a bridge you pass extra `mcp-remote` options that change which sign-in it uses (`--resource`, `--header`, `--authorize-param`): that one asks you to sign in once more.
 - To undo: `claude mcp remove --scope user vibewatch`, `codex mcp remove vibewatch`, or delete the `extensions.vibewatch` entry from `~/.config/goose/config.yaml` (Windows: `%APPDATA%\Block\goose\config\config.yaml`). Revoke the app's access any time from **Settings → MCP Access**.
 
 For the full Vibewatch-on-Buzz install — report delivery into a channel plus a ready-made @vibewatch persona — open the **Buzz tile** under **Settings → Reports** in app.vibewatch.io and follow the setup walkthrough.
