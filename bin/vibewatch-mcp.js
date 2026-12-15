@@ -41,6 +41,7 @@ const {
   CLAIM_PREAUTH_ABORT_MS,
   acquireSpawnSlot,
   bridgeArgs,
+  carryOverLegacySignInOrWarn,
   demoteAuthMarkerToWait,
   extractAuthUrl,
   makeLineSplitter,
@@ -105,6 +106,11 @@ async function runBridge() {
   // and exit. A sign-in that landed since (tokens newer than the marker)
   // lifts the suppression.
   if (!keyMode) {
+    // A sign-in cached by the bridge's former mcp-remote (a version-named
+    // cache dir the current one never reads) carries over before anything
+    // decides whether a prompt is needed. Copies keep their mtime, so the
+    // gate below judges them exactly as it judged the originals.
+    carryOverLegacySignInOrWarn(serverUrl);
     const gate = oauthSpawnGate(serverUrl);
     if (gate === "satisfied") {
       // Retire (rename-and-verify), never blind-clear: between the gate read
@@ -210,9 +216,9 @@ async function runBridge() {
   let authTimer = null;
   let killTimer = null;
 
-  // mcp-remote's auth coordinator installs a SIGINT handler that cleans up
-  // and never exits (and it ignores SIGTERM outright), so every kill is one
-  // signal plus a SIGKILL backstop.
+  // mcp-remote 0.18 exits on SIGINT after its cleanup, but older builds'
+  // auth coordinator installed a SIGINT handler that never exited, and a
+  // cleanup can hang — so every kill is one signal plus a SIGKILL backstop.
   const endChild = (signal) => {
     child.kill(signal);
     if (!killTimer) {
@@ -349,9 +355,11 @@ async function runBridge() {
     // re-auth (revoked key, failed refresh). A successful re-auth re-prints
     // the proxy-established line ("Recursively reconnecting" path), so the
     // timer armed here is cleared when the session actually recovers.
-    // AUTH_WAIT_RE covers the shared-auth path, whose lines never include
-    // the authorize-URL prompt — without it, the loser of a sign-in
-    // lockfile race would hold the client's stdio session forever.
+    // AUTH_WAIT_RE covers the follower path (another process owns the
+    // sign-in), whose lines never include the authorize-URL prompt —
+    // without it, a follower whose owner's tab is never approved would
+    // record no marker, and older mcp-remote's follower held the client's
+    // stdio session forever.
     const isPrompt = AUTH_PROMPT_RE.test(line);
     if (isPrompt || AUTH_WAIT_RE.test(line)) {
       connected = false;
