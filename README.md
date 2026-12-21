@@ -107,7 +107,7 @@ Three tools take someone's post out of the reply queue, along with any more post
 
 | Tool | When to use it |
 |---|---|
-| `mark_replied` | You've posted your reply on the platform. Where Vibewatch can check (X, Discord and Telegram, with your team's accounts set up), the post waits in **Sent** until a later sync finds your reply, and goes back in the queue if it finds none. Until then you can use **Return to queue** in the app |
+| `mark_replied` | You've posted your reply on the platform. Where Vibewatch can check (X, Discord and Telegram, with your team's accounts set up), the post waits in **Sent** and moves to **Handled** once a sync picks up your reply. If a sync can confirm no reply came, the post goes back in the queue. While a post is in **Sent**, you can use **Return to queue** in the app |
 | `mark_answered_elsewhere` | The person got their answer another way, such as a DM or another community member |
 | `dismiss_reply_item` | Your team isn't going to reply. Your assistant passes on the reason, which Vibewatch reads as feedback on what it queued |
 

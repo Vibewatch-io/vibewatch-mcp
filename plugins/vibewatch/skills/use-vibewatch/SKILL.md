@@ -113,10 +113,11 @@ those, tell them and ask first.
 
 - The user replied on the platform: `mark_replied`, once the reply is posted. If they answered one
   of the person's `more_posts`, pass its `post_id` as `reply_target_post_id`. Report the `status`
-  that comes back. `done` means the post is handled. `sent` means Vibewatch will look for the
-  reply on a later sync and put the post back in the queue if it finds none, so don't say the
-  reply was found. That check covers X, Discord and Telegram, where the team's accounts are set
-  up. While a post is in `sent`, an owner or admin can use **Return to queue** in the app.
+  that comes back. `done` means the post is handled. `sent` means Vibewatch hasn't found the reply
+  yet, so don't say it was found. The post moves to `done` once a sync picks the reply up. If a
+  sync can confirm no reply came, the post goes back in the queue, but not every sync can, so
+  don't promise that it will. `sent` covers X, Discord and Telegram, where the team's accounts are
+  set up. While a post is in `sent`, an owner or admin can use **Return to queue** in the app.
 - The person got an answer some other way, such as a DM or another community member:
   `mark_answered_elsewhere`.
 - The team isn't going to reply: `dismiss_reply_item`. Vibewatch reads the `reason`
